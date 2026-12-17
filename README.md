@@ -6,6 +6,12 @@ Identifies engines from DCB, DCL, DC3, DL3, DIV executables, Gemix bytecode and 
 
 Run `make` from the project directory. You need `make` and a C compiler.
 
+## Tests
+
+Run `make test` with Python 3 to build `dcbver` and test the detectors. The suite generates the small fixtures it needs and runs without network access.
+
+For full-file checks, put the previously verified samples in `tests/samples/` or run `make test TEST_SAMPLES=/path/to/samples`. Use the filenames listed in [the sample tests](tests/test_detectors.py), keeping each Columns executable next to its `columns.dat`. The local sample directory is ignored by Git. The OpenDingux runtime check requires `upx` on `PATH` on macOS or Linux.
+
 ## Usage
 
 ```sh
