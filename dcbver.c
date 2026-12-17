@@ -1,7 +1,26 @@
+#if defined(__APPLE__)
+#define _DARWIN_C_SOURCE
+#elif !defined(_WIN32)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include <ctype.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+
+#ifndef _WIN32
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+extern char **environ;
+#endif
 
 #define DCB_MAGIC "dcb\x0d\x0a\x1f\x00\x00"
 #define DCL_MAGIC "dcl\x0d\x0a\x1f\x00\x00"
@@ -74,6 +93,7 @@ static void print_headers(void)
            div_names[DIV_2], DIV2_LOADER, (unsigned int)DIV2_LOADER_OFFSET);
     printf("%-10s  DX trailer pointing to an embedded DIV 2 executable\n",
            div_names[DIV_DX]);
+    printf("%-10s  Native runtime marker with matching .dat bytecode\n", div_names[DIV_DX]);
     printf("%-10s  DCB Stub trailer with a 4-byte offset to DCB bytecode\n", "BennuGD");
     printf("%-10s  DCB Stub trailer with an 8-byte offset to DCB bytecode\n", "BennuGD2");
     printf("%-10s  DC3 Stub trailer with an 8-byte offset to DC3 bytecode\n", "BennuGD3");
@@ -246,7 +266,116 @@ static enum div_engine read_div_dos(FILE *fp, long offset, uint64_t size)
     return NO_DIV;
 }
 
-static enum div_engine read_div_executable(FILE *fp, long size)
+static enum div_engine read_div_companion(const char *filename)
+{
+    size_t stem = strlen(filename);
+
+    if (stem >= 4 && filename[stem - 4] == '.' &&
+        tolower((unsigned char)filename[stem - 3]) == 'e' &&
+        tolower((unsigned char)filename[stem - 2]) == 'x' &&
+        tolower((unsigned char)filename[stem - 1]) == 'e')
+        stem -= 4;
+
+    char *path = malloc(stem + sizeof ".dat");
+    if (path == NULL)
+        return NO_DIV;
+
+    memcpy(path, filename, stem);
+    memcpy(path + stem, ".dat", sizeof ".dat");
+    struct stat info;
+    int status = stat(path, &info);
+    if (status != 0) {
+        memcpy(path + stem, ".DAT", sizeof ".DAT");
+        status = stat(path, &info);
+    }
+
+    FILE *fp = NULL;
+    if (status == 0 && S_ISREG(info.st_mode))
+        fp = fopen(path, "rb");
+    free(path);
+    if (fp == NULL)
+        return NO_DIV;
+
+    long size;
+    enum div_engine engine = NO_DIV;
+    if (fseek(fp, 0, SEEK_END) == 0 && (size = ftell(fp)) >= 0)
+        engine = read_div_dos(fp, 0, (uint64_t)size);
+    fclose(fp);
+    return engine;
+}
+
+static int matches_div_runtime(FILE *fp, long size, enum div_engine companion)
+{
+    if (companion == DIV_2)
+        return contains_marker(fp, size, "DIV2015 Run time library - version ");
+
+    return companion == DIV_1 &&
+           contains_marker(fp, size, "DIV32RUN Run time library - version ") &&
+           contains_marker(fp, size, "DIV2015");
+}
+
+#ifndef _WIN32
+static int decompress_upx(const char *filename, char *output)
+{
+    posix_spawn_file_actions_t actions;
+    if (posix_spawn_file_actions_init(&actions) != 0)
+        return 0;
+
+    char *args[] = {"upx", "-d", "-o", output, "--", (char *)filename, NULL};
+    pid_t child;
+    int status = posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO,
+                                                  "/dev/null", O_WRONLY, 0);
+    if (status == 0)
+        status = posix_spawn_file_actions_adddup2(&actions, STDOUT_FILENO, STDERR_FILENO);
+    if (status == 0)
+        status = posix_spawnp(&child, args[0], &actions, NULL, args, environ);
+    posix_spawn_file_actions_destroy(&actions);
+
+    if (status == ENOENT)
+        fprintf(stderr, "%s: upx is required to inspect the packed runtime\n", filename);
+    if (status != 0)
+        return 0;
+
+    pid_t waited;
+    do {
+        waited = waitpid(child, &status, 0);
+    } while (waited == -1 && errno == EINTR);
+    return waited == child && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
+static int matches_packed_div_runtime(const char *filename, enum div_engine companion)
+{
+    char directory[PATH_MAX];
+    char output[PATH_MAX];
+    const char *tmpdir = getenv("TMPDIR");
+    if (tmpdir == NULL || *tmpdir == '\0')
+        tmpdir = "/tmp";
+
+    int length = snprintf(directory, sizeof directory, "%s/dcbver-upx.XXXXXX", tmpdir);
+    if (length < 0 || (size_t)length + sizeof "/runtime" > sizeof output ||
+        mkdtemp(directory) == NULL)
+        return 0;
+
+    memcpy(output, directory, (size_t)length);
+    memcpy(output + length, "/runtime", sizeof "/runtime");
+    int matches = 0;
+    if (decompress_upx(filename, output)) {
+        FILE *fp = fopen(output, "rb");
+        if (fp != NULL) {
+            long size;
+            if (fseek(fp, 0, SEEK_END) == 0 && (size = ftell(fp)) >= 0)
+                matches = matches_div_runtime(fp, size, companion);
+            fclose(fp);
+        }
+    }
+
+    unlink(output);
+    rmdir(directory);
+    return matches;
+}
+#endif
+
+static enum div_engine read_div_executable(FILE *fp, long size, const char *filename)
 {
     unsigned char trailer[10];
 
@@ -265,7 +394,26 @@ static enum div_engine read_div_executable(FILE *fp, long size)
             return DIV_DX;
     }
 
-    return read_div_dos(fp, 0, (uint64_t)size);
+    enum div_engine engine = read_div_dos(fp, 0, (uint64_t)size);
+    if (engine != NO_DIV)
+        return engine;
+
+    unsigned char header[4];
+    if (!read_at(fp, 0, header, sizeof header) ||
+        (memcmp(header, "\x7f" "ELF", 4) != 0 && memcmp(header, "MZ", 2) != 0))
+        return NO_DIV;
+
+    enum div_engine companion = read_div_companion(filename);
+    if (matches_div_runtime(fp, size, companion))
+        return DIV_DX;
+
+#ifndef _WIN32
+    if (companion != NO_DIV && contains_marker(fp, size, "UPX!") &&
+        matches_packed_div_runtime(filename, companion))
+        return DIV_DX;
+#endif
+
+    return NO_DIV;
 }
 
 static void print_bytecode(const char *format, const unsigned char *header,
@@ -364,7 +512,7 @@ static int print_embedded_bytecode(FILE *fp, long size)
     return 0;
 }
 
-static int print_other_format(FILE *fp)
+static int print_other_format(FILE *fp, const char *filename)
 {
     long size;
 
@@ -374,7 +522,7 @@ static int print_other_format(FILE *fp)
     if (print_embedded_bytecode(fp, size))
         return 1;
 
-    enum div_engine engine = read_div_executable(fp, size);
+    enum div_engine engine = read_div_executable(fp, size, filename);
     if (engine != NO_DIV) {
         printf("EXE\nengine: %s\n", div_names[engine]);
         return 1;
@@ -455,7 +603,7 @@ int main(int argc, char **argv)
     }
     const char *format = dcb_format(header);
     if (format == NULL) {
-        int recognized = print_other_format(fp);
+        int recognized = print_other_format(fp, filename);
         fclose(fp);
         if (recognized)
             return 0;
