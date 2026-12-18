@@ -2,20 +2,34 @@
 
 A command-line tool that identifies game engines from bytecode, executables, and generated DIV Go HTML or JavaScript. It also reports DCB, DCL, DC3, and DL3 bytecode versions.
 
-## Download
+## Install
 
-Get `dcbver` from [GitHub Releases](https://github.com/humbertodias/dcbversion/releases). Builds are available for Windows and Linux (x86-64 and ARM64) and macOS (Intel and Apple Silicon).
+### Linux and macOS (Homebrew)
+
+```sh
+brew trust humbertodias/tap
+brew install humbertodias/tap/dcbver
+```
+
+### Windows (Scoop)
+
+```powershell
+scoop update
+scoop install humbertodias/dcbver
+```
+
+Prebuilt archives are available from [dcbver releases](https://github.com/humbertodias/dcbver/releases) for Windows and Linux (x86-64 and ARM64) and macOS (Intel and Apple Silicon).
 
 ## Use
 
 ```sh
-./dcbver path/to/game.dcb
-./dcbver path/to/game.exe
-./dcbver --headers
-./dcbver --help
+dcbver path/to/game.dcb
+dcbver path/to/game.exe
+dcbver --headers
+dcbver --help
 ```
 
-On Windows, use `dcbver.exe`. The [format detection reference](https://github.com/humbertodias/dcbversion/blob/main/docs/formats.md) explains supported signatures, bytecode versions, and companion files.
+The [format detection reference](https://github.com/humbertodias/dcbversion/blob/main/docs/formats.md) explains supported signatures, bytecode versions, and companion files.
 
 ## Build and test
 
