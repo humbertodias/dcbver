@@ -8,7 +8,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROGRAM = ROOT / "dcbver"
+PROGRAM = ROOT / ("dcbver.exe" if os.name == "nt" else "dcbver")
 SAMPLE_PATH = os.environ.get("DCBVER_TEST_SAMPLES")
 SAMPLES = Path(SAMPLE_PATH) if SAMPLE_PATH else ROOT / "tests" / "samples"
 

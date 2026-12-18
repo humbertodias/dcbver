@@ -2,6 +2,10 @@
 
 Identifies engines from DCB, DCL, DC3, DL3, DIV executables, Gemix bytecode and Windows executables, and generated DIV Go HTML or JavaScript. It reports the bytecode version for standalone DCB, DCL, DC3, and DL3 files, and for executables with embedded BennuGD bytecode.
 
+## Downloads
+
+Download a prebuilt archive from [GitHub Releases](https://github.com/humbertodias/dcbversion/releases). Releases include Windows x86-64, Linux x86-64 and ARM64, and macOS Intel and Apple Silicon. Pushing a version tag such as `v1.0.0` starts the release workflow.
+
 ## Build
 
 Run `make` from the project directory. You need `make` and a C compiler.
