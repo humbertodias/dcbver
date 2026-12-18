@@ -4,7 +4,7 @@ Identifies engines from DCB, DCL, DC3, DL3, DIV executables, Gemix bytecode and 
 
 ## Downloads
 
-Download a prebuilt archive from [GitHub Releases](https://github.com/humbertodias/dcbversion/releases). Releases include Windows x86-64, Linux x86-64 and ARM64, and macOS Intel and Apple Silicon. Pushing a version tag such as `v1.0.0` starts the release workflow.
+Download a prebuilt archive from [GitHub Releases](https://github.com/humbertodias/dcbversion/releases). Releases include Windows x86-64 and ARM64, Linux x86-64 and ARM64, and macOS Intel and Apple Silicon. Pushing a version tag such as `v1.0.0` starts the release workflow.
 
 ## Build
 
