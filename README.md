@@ -5,7 +5,7 @@
 
 # dcbver
 
-A command-line tool that identifies game engines from bytecode, executables, and generated DIV Go HTML or JavaScript. It also reports DCB, DCL, DC3, and DL3 bytecode versions.
+A command-line tool that identifies game engines from DCB (Dynamically Compiled Binary) bytecode, executables and generated DIV Go HTML or JavaScript. It also reports DCL, DC3 and DL3 bytecode versions.
 
 ## Install
 
