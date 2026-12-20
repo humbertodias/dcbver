@@ -1,3 +1,8 @@
+[![Release](https://github.com/humbertodias/dcbver/actions/workflows/release.yml/badge.svg)](https://github.com/humbertodias/dcbver/actions/workflows/release.yml)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue?logo=bookstack)](https://deepwiki.com/humbertodias/dcbver)
+![GitHub all releases](https://img.shields.io/github/downloads/humbertodias/dcbver/total)
+
+
 # dcbver
 
 A command-line tool that identifies game engines from bytecode, executables, and generated DIV Go HTML or JavaScript. It also reports DCB, DCL, DC3, and DL3 bytecode versions.
